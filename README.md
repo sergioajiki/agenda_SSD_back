@@ -1,6 +1,6 @@
 # Agenda SSD — Backend
 
-API REST da aplicação de agendamento de reuniões da **Superintendência de Saúde Digital (SSD)** — Governo do Estado de Mato Grosso do Sul. Gerencia usuários, reuniões (em três salas: Apoio, CIEGES e Sala Web), o log de auditoria das alterações feitas em reuniões e a configuração da tela de recepção (incluindo a imagem do banner). Consumida pelo front-end em [`agenda_ssd_front`](../agenda_ssd_front).
+API REST da aplicação de agendamento de reuniões da **Superintendência de Saúde Digital (SSD)** — Governo do Estado de Mato Grosso do Sul. Gerencia usuários, reuniões (em três salas, Apoio, CIEGES e Sala Web, ou online, sem sala), o log de auditoria das alterações feitas em reuniões e a configuração da tela de recepção (incluindo a imagem do banner). Consumida pelo front-end em [`agenda_ssd_front`](../agenda_ssd_front).
 
 Detalhes de arquitetura, fluxos e decisões de implementação: [`docs/DOCUMENTACAO_TECNICA.md`](docs/DOCUMENTACAO_TECNICA.md).
 
@@ -11,7 +11,7 @@ Detalhes de arquitetura, fluxos e decisões de implementação: [`docs/DOCUMENTA
 - **Cadastro de usuário restrito ao admin**, sem autoatendimento: o admin escolhe nome, email, matrícula (opcional) e role na criação. O sistema gera uma **senha temporária** (mostrada uma única vez pro admin copiar e repassar) e força a troca no primeiro login.
 - **Gestão de acessos** (admin): listar, buscar, trocar role, desativar/reativar (sem apagar histórico) e resetar senha de qualquer usuário — com trava pra impedir que o admin mexa na própria conta por esses endpoints.
 - **Autoatendimento de conta**: qualquer usuário logado troca o próprio nome/email/senha, sempre confirmando a senha atual.
-- **Agendamento de reuniões**, com validação de horário (início antes do término) e bloqueio de sobreposição na mesma sala. O dono é sempre resolvido a partir do usuário autenticado, nunca de um campo enviado pelo cliente.
+- **Agendamento de reuniões**, com validação de horário (início antes do término) e bloqueio de sobreposição na mesma sala. Reuniões online não ocupam sala e podem coincidir. O dono é sempre resolvido a partir do usuário autenticado, nunca de um campo enviado pelo cliente.
 - **Edição e exclusão de reunião**, restritas ao dono da reunião ou a usuários com role `ADMIN`.
 - **Log de auditoria** de criação, edição e exclusão de reuniões (admin-only), consultável por reunião, por usuário ou por período.
 - **Health check** (`/api/health`) com status da aplicação, uptime, memória e status do banco — público.
@@ -109,7 +109,7 @@ Detalhes de request/response de cada endpoint estão no Swagger UI.
 ## Regras de negócio
 
 - Horário de início de uma reunião deve ser anterior ao horário de término.
-- Não é permitido agendar duas reuniões na mesma sala com horários sobrepostos.
+- Não é permitido agendar duas reuniões na mesma sala com horários sobrepostos. Reuniões com local `ONLINE` não ocupam sala e ficam fora dessa checagem.
 - Apenas o usuário dono da reunião (`hostUser`) ou um usuário com role `ADMIN` pode editar ou excluir uma reunião.
 - Ninguém desativa a própria conta, troca a própria role ou reseta a própria senha pelos endpoints de admin — isso é o que garante que o sistema nunca fica sem nenhum `ADMIN`.
 - Usuário desativado não consegue logar, e uma sessão já aberta perde acesso na próxima chamada (o filtro JWT reconsulta o status a cada requisição) — inclusive não consegue renovar o token.

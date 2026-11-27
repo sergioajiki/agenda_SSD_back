@@ -2,7 +2,7 @@
 
 Complementa o [README](../README.md) (que cobre como rodar, endpoints e regras de negócio) com **como as coisas funcionam por dentro e por quê**. Front-end correspondente: [`agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md`](../../agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md).
 
-Atualizado em 27/10/2026.
+Atualizado em 27/11/2026.
 
 ---
 
@@ -35,7 +35,7 @@ TV / monitor (/display)      ──┘          │
 | Tabela | Entidade | Observações |
 |---|---|---|
 | `users` | `User` | `role` (`USER`/`ADMIN`), `enabled`, `mustChangePassword`, senha em bcrypt |
-| `meetings` | `Meeting` | sala (`MeetingRoom`), data, início/fim, dono (`hostUser`) |
+| `meetings` | `Meeting` | local (`MeetingRoom`: sala física ou `ONLINE`), data, início/fim, dono (`hostUser`) |
 | `log` | `LogUpdate` | auditoria de criação/edição/exclusão de reunião |
 | `display_settings` | `DisplaySettings` | **linha única** (`id = 1`): carrossel e configuração do banner |
 | `display_banner` | `DisplayBanner` | **linha única** (`id = 1`): a imagem do banner |
@@ -77,6 +77,23 @@ O Hibernate 6 cria colunas `@Enumerated(EnumType.STRING)` como `ENUM('A','B')` n
 ```
 
 Com esse mapeamento, o próprio `ddl-auto=update` converte uma coluna que já era ENUM (`alter column ... set data type varchar(20)`), mantendo os valores gravados. `mode` e `users.role` continuam ENUM: um valor novo nelas pede o mesmo ajuste.
+
+### Local da reunião (`MeetingRoom`) e reunião online
+
+`meetings.meeting_room` **não** tem esse problema. Ela é gravada como texto pelo `MeetingRoomConverter`, usando o rótulo (ex.: `"SALA WEB"`) para bater com os dados antigos, de quando o campo era String livre. Acrescentar um valor ao enum não exige migração.
+
+| Valor | Rótulo gravado/JSON | `occupiesRoom()` |
+|---|---|---|
+| `APOIO` | `APOIO` | `true` |
+| `CIEGES` | `CIEGES` | `true` |
+| `SALA_WEB` | `SALA WEB` | `true`: é uma sala **física** equipada para videochamada |
+| `ONLINE` | `ONLINE` | `false`: reunião pela internet, cada um do seu lugar (desde 27/11/2026) |
+
+- `ONLINE` fica no mesmo enum de propósito. `meeting_room` e `log.meeting_room` são `NOT NULL`, e o `ddl-auto=update` não remove essa restrição. Um campo de tipo separado, com sala nula, exigiria `ALTER TABLE` manual no banco de produção.
+- `MeetingService` (criação e edição) só faz a checagem de sobreposição quando `occupiesRoom()` é `true`. Várias reuniões online podem coincidir entre si e com qualquer sala.
+- Editar uma reunião de `ONLINE` para uma sala passa a checar a sala escolhida. Editar de uma sala para `ONLINE` libera a sala.
+- A reunião online guarda os mesmos campos de qualquer reunião (título, data, horário e dono), sem plataforma nem link. `GET /api/meeting` é público, então nada sensível deve entrar ali.
+- Conflito responde **400** (`ScheduleOverlapException`: "Já existe uma reunião nesta sala e horário").
 
 ---
 
@@ -173,7 +190,12 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 ## 6. Operação
 
 - **Build na máquina de hospedagem: sempre `./mvnw clean package -DskipTests`.** O teste `contextLoads()` sobe o contexto completo no perfil `dev` contra o mesmo arquivo de banco, e o `ddl-auto=update` pode alterar o banco real (em 24/08 o arquivo mudou depois de um build e foi restaurado do backup).
-- **Banco versionado no git**: `data/agendadb.mv.db` e `backups/*.zip` estão no repositório. No notebook, antes de `git pull`: parar o backend, copiar o banco para fora do repositório, fazer o pull e devolver a cópia. Não usar `git rm --cached` no banco sem combinar antes — o pull no notebook apagaria o arquivo.
+- **Banco e git:**
+  - Até o commit `91da807` (27/10/2026), `data/agendadb.mv.db` era versionado. Esse commit o renomeou para `data/agendadbold.mv.db`. Para o git, isso **apaga** `data/agendadb.mv.db`, que no notebook é o banco de produção.
+  - Desde 27/11/2026, o `.gitignore` ignora `data/agendadb.mv.db` e `data/agendadb.lock.db`.
+  - No notebook, **antes de qualquer `git pull`**: parar o backend, copiar o banco para fora do repositório, fazer o pull e devolver a cópia. Se o pull reclamar do arquivo do banco, não forçar com `stash`, `checkout` ou `reset`.
+  - Os `backups/*.zip` antigos continuam no repositório.
+- **Sintoma de banco no caminho errado:** dados vazios e um `agendadb.mv.db` novo, de ~24 KB. O H2 cria um banco vazio quando não encontra o arquivo. Isso aconteceu no dev em 27/11/2026, depois do rename acima.
 - **Mudanças de schema** acontecem sozinhas ao subir (`ddl-auto=update`): faça um backup antes de subir uma versão nova.
 - Subir em produção: `SPRING_PROFILES_ACTIVE=prod` + `JWT_SECRET` + `CORS_ALLOWED_ORIGINS`.
 
