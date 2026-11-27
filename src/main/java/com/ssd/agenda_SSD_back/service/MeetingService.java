@@ -44,13 +44,15 @@ public class MeetingService {
                 .orElseThrow(() -> new NotFoundException("Usuário autenticado não encontrado: " + requestingUserEmail));
         Meeting meeting = MeetingDto.toEntity(meetingDto, user);
 
-        //Valida sobreposição
-        boolean hasConflit = meetingRepository.existOverlappingMeeting(
-                meeting.getMeetingDate(),
-                meeting.getMeetingRoom(),
-                meeting.getTimeStart(),
-                meeting.getTimeEnd()
-        );
+        // Valida sobreposição — só para sala física. Reunião ONLINE não ocupa
+        // sala, então pode coincidir com qualquer outra.
+        boolean hasConflit = meeting.getMeetingRoom().occupiesRoom()
+                && meetingRepository.existOverlappingMeeting(
+                        meeting.getMeetingDate(),
+                        meeting.getMeetingRoom(),
+                        meeting.getTimeStart(),
+                        meeting.getTimeEnd()
+                );
 
         if (hasConflit) {
             throw new ScheduleOverlapException("Já existe uma reunião nesta sala e horário");
@@ -110,14 +112,16 @@ public class MeetingService {
         // Ajustar ID para comparação correta e consistência
         updatedMeeting.setId(existingMeeting.getId());
 
-        // Validar sobreposição de horários
-        boolean hasConflit = meetingRepository.existsOverlappingMeetingExcludingId(
-                updatedMeeting.getMeetingDate(),
-                updatedMeeting.getMeetingRoom(),
-                updatedMeeting.getTimeStart(),
-                updatedMeeting.getTimeEnd(),
-                existingMeeting.getId()
-        );
+        // Validar sobreposição de horários — só para sala física (mesma regra
+        // da criação). Trocar ONLINE -> sala passa a checar a sala escolhida.
+        boolean hasConflit = updatedMeeting.getMeetingRoom().occupiesRoom()
+                && meetingRepository.existsOverlappingMeetingExcludingId(
+                        updatedMeeting.getMeetingDate(),
+                        updatedMeeting.getMeetingRoom(),
+                        updatedMeeting.getTimeStart(),
+                        updatedMeeting.getTimeEnd(),
+                        existingMeeting.getId()
+                );
         if (hasConflit) {
             throw new ScheduleOverlapException("já existe uma reunião nesta sala e horário");
         }

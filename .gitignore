@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Banco H2 local ###
+# O banco de dev (e o de produção, no notebook) nunca deve ir para o git:
+# um commit que o altera ou remove sobrescreve/apaga o banco de quem dá pull.
+data/agendadb.mv.db
+data/agendadb.lock.db
