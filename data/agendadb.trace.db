@@ -3077,3 +3077,6 @@ Caused by: org.h2.mvstore.MVStoreException: The file is locked: C:/Users/sergioa
 	at org.h2.mvstore.SingleFileStore.open(SingleFileStore.java:81)
 	at org.h2.mvstore.MVStore.<init>(MVStore.java:286)
 	... 146 more
+2026-12-01 10:19:11.787888-04:00 jdbc[13]: exception
+org.h2.jdbc.JdbcSQLDataException: Data conversion error converting "'CIEGES' (MEETINGS_COPY_13_0: ""MEETING_ROOM"" TINYINT NOT NULL)"; SQL statement:
+INSERT INTO "PUBLIC"."MEETINGS_COPY_13_0"("ID", "MEET_DATE", "MEETING_ROOM", "TIME_END", "TIME_START", "TITLE", "UPDATE_DATE", "USER_ID") OVERRIDING SYSTEM VALUE SELECT "ID", "MEET_DATE", "MEETING_ROOM", "TIME_END", "TIME_START", "TITLE", "UPDATE_DATE", "USER_ID" FROM "PUBLIC"."MEETINGS" [22018-224]
