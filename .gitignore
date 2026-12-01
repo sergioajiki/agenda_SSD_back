@@ -37,3 +37,5 @@ build/
 # um commit que o altera ou remove sobrescreve/apaga o banco de quem dá pull.
 data/agendadb.mv.db
 data/agendadb.lock.db
+# Log de erros do H2 (gerado sozinho ao lado do banco; nada a versionar)
+data/*.trace.db
