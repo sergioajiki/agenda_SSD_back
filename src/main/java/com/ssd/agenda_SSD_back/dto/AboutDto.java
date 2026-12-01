@@ -27,15 +27,6 @@ public class AboutDto {
     @Schema(description = "Tempo no ar, em segundos")
     private long uptimeSeconds;
 
-    @Schema(description = "Memória usada (MB)")
-    private long memoryUsedMb;
-
-    @Schema(description = "Memória reservada (MB)")
-    private long memoryTotalMb;
-
-    @Schema(description = "Memória máxima (MB)")
-    private long memoryMaxMb;
-
     @Schema(description = "Banco respondendo")
     private boolean databaseUp;
 
@@ -111,30 +102,6 @@ public class AboutDto {
 
     public void setUptimeSeconds(long uptimeSeconds) {
         this.uptimeSeconds = uptimeSeconds;
-    }
-
-    public long getMemoryUsedMb() {
-        return memoryUsedMb;
-    }
-
-    public void setMemoryUsedMb(long memoryUsedMb) {
-        this.memoryUsedMb = memoryUsedMb;
-    }
-
-    public long getMemoryTotalMb() {
-        return memoryTotalMb;
-    }
-
-    public void setMemoryTotalMb(long memoryTotalMb) {
-        this.memoryTotalMb = memoryTotalMb;
-    }
-
-    public long getMemoryMaxMb() {
-        return memoryMaxMb;
-    }
-
-    public void setMemoryMaxMb(long memoryMaxMb) {
-        this.memoryMaxMb = memoryMaxMb;
     }
 
     public boolean isDatabaseUp() {

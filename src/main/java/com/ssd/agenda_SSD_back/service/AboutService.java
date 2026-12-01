@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * Dados da aba "Sobre" do monitoramento (só ADMIN, ver AboutController):
- * versão/build/commit do servidor, saúde, números do banco e último backup.
+ * versão/build/commit do servidor, saúde (sem memória: não ajuda a ler o dia a dia), números do banco e último backup.
  * Fica separado do /api/health porque aquele é público, e contagem de
  * reuniões/usuários ou caminho de backup não devem ficar abertos.
  */
@@ -64,7 +64,6 @@ public class AboutService {
         BuildProperties build = buildProperties.getIfAvailable();
         GitProperties git = gitProperties.getIfAvailable();
         var runtimeBean = ManagementFactory.getRuntimeMXBean();
-        Runtime runtime = Runtime.getRuntime();
 
         AboutDto dto = new AboutDto();
         dto.setVersion(version());
@@ -74,9 +73,6 @@ public class AboutService {
         dto.setJavaVersion(System.getProperty("java.version"));
         dto.setStartedAt(Instant.ofEpochMilli(runtimeBean.getStartTime()));
         dto.setUptimeSeconds(runtimeBean.getUptime() / 1000);
-        dto.setMemoryUsedMb((runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024));
-        dto.setMemoryTotalMb(runtime.totalMemory() / (1024 * 1024));
-        dto.setMemoryMaxMb(runtime.maxMemory() / (1024 * 1024));
 
         try {
             jdbcTemplate.queryForObject("SELECT 1", Integer.class);

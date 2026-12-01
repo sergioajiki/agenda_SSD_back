@@ -42,11 +42,8 @@ public class HealthController {
         healthStatus.put("uptime", uptime + " ms");
         healthStatus.put("uptimeSeconds", uptime / 1000);
 
-        //Recursos do sistema
-        Runtime runtime = Runtime.getRuntime();
-        healthStatus.put("freeMemory", runtime.freeMemory() / (1024 * 1024) + " MB");
-        healthStatus.put("totalMemory", runtime.totalMemory() / (1024 * 1024) + " MB");
-        healthStatus.put("maxMemory", runtime.maxMemory() / (1024 * 1024) + " MB");
+        // Memória (free/total/maxMemory) saiu em 1.3.0: rota pública, ninguém
+        // usava, e oscila o tempo todo sem dizer muito — ver aba "Sobre".
 
         //Verificação do Banco de Dados
         try {

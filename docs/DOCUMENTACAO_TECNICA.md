@@ -194,8 +194,8 @@ A imagem do banner está no banco, então já vai em qualquer backup.
   - O `git-commit-id-maven-plugin` gera `git.properties` com o commit. Sem `.git`, o build não falha, só fica sem commit.
   - Rodando da IDE sem build-info, a versão aparece como "dev".
 - **Mesmo número no front e no back**, um MAIOR.MENOR.CORREÇÃO por deploy.
-- `GET /api/health` (público): devolve a versão do build-info e, desde 1.3.0, também `uptimeSeconds`.
-- `GET /api/admin/about` (`AboutController` → `AboutService`, só ADMIN): versão, hora do build, commit, Java, início e tempo no ar, memória, banco no ar e tamanho do `.mv.db`, total de reuniões e as que ainda vão acontecer, usuários ativos e último backup. Fica separado do health para não expor contagens nem dados de backup sem login.
+- `GET /api/health` (público): devolve a versão do build-info e, desde 1.3.0, também `uptimeSeconds`. Os campos de memória (`freeMemory`, `totalMemory`, `maxMemory`) saíram em 1.3.0, porque a rota é pública e ninguém os usava.
+- `GET /api/admin/about` (`AboutController` → `AboutService`, só ADMIN): versão, hora do build, commit, Java, início e tempo no ar, banco no ar e tamanho do `.mv.db`, total de reuniões e as que ainda vão acontecer, usuários ativos e último backup. Fica separado do health para não expor contagens nem dados de backup sem login.
 
 ---
 
