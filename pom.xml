@@ -120,6 +120,9 @@
 	</dependencies>
 
 	<build>
+		<!-- Nome fixo do jar (target/agenda_SSD_back.jar): o servico AgendaBackend do
+		     notebook aponta para ele, e assim nao precisa ser reconfigurado a cada versao. -->
+		<finalName>agenda_SSD_back</finalName>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
