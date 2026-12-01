@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -91,6 +92,25 @@ public class DatabaseBackupService {
     public Path createTempBackup() throws IOException {
         Path tempDir = Files.createTempDirectory("agenda-backup-");
         return createBackup(tempDir.toString());
+    }
+
+    /**
+     * Backup mais recente na pasta padrão (agendados e avulsos sem pasta
+     * customizada) — usado pela aba "Sobre" do monitoramento. Backups em pasta
+     * customizada e downloads pelo navegador não entram: ficam fora do servidor
+     * ou num lugar que ele não conhece.
+     */
+    public Optional<Path> latestBackup() {
+        Path dir = Paths.get(defaultBackupDir);
+        if (!Files.isDirectory(dir)) return Optional.empty();
+        try (Stream<Path> files = Files.list(dir)) {
+            return files
+                    .filter(p -> p.getFileName().toString().startsWith(FILE_PREFIX))
+                    .max(Comparator.comparing(this::lastModifiedSafe));
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("Não foi possível ler a pasta de backups {}", dir, e);
+            return Optional.empty();
+        }
     }
 
     private Path createBackup(String targetDir) throws IOException {

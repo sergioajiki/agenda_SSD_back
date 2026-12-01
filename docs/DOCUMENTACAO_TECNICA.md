@@ -185,6 +185,18 @@ Sem o `max-swallow-size`, um upload bem acima de 1 MB faz o Tomcat derrubar a co
 
 A imagem do banner está no banco, então já vai em qualquer backup.
 
+`latestBackup()` devolve o `.zip` mais recente de `backup.dir`, usado pela aba "Sobre". Backups em pasta customizada e downloads não entram.
+
+### Versão e aba "Sobre" (desde 1.3.0, 01/12/2026)
+
+- **A versão vem do `pom.xml`** (`<version>`), não mais de `spring.application.version`.
+  - O `spring-boot-maven-plugin` gera `META-INF/build-info.properties` (goal `build-info`).
+  - O `git-commit-id-maven-plugin` gera `git.properties` com o commit. Sem `.git`, o build não falha, só fica sem commit.
+  - Rodando da IDE sem build-info, a versão aparece como "dev".
+- **Mesmo número no front e no back**, um MAIOR.MENOR.CORREÇÃO por deploy.
+- `GET /api/health` (público): devolve a versão do build-info e, desde 1.3.0, também `uptimeSeconds`.
+- `GET /api/admin/about` (`AboutController` → `AboutService`, só ADMIN): versão, hora do build, commit, Java, início e tempo no ar, memória, banco no ar e tamanho do `.mv.db`, total de reuniões e as que ainda vão acontecer, usuários ativos e último backup. Fica separado do health para não expor contagens nem dados de backup sem login.
+
 ---
 
 ## 6. Operação

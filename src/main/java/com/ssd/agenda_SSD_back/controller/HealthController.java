@@ -1,5 +1,6 @@
 package com.ssd.agenda_SSD_back.controller;
 
+import com.ssd.agenda_SSD_back.service.AboutService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,8 +22,10 @@ public class HealthController {
     @Value("${spring.application.name:agenda_SSD_back}")
     private  String appName;
 
-    @Value("${spring.application.version:1.0.0}")
-    private String appVersion;
+    // Versão vem do pom.xml (build-info), não mais de spring.application.version.
+    @Autowired
+    private AboutService aboutService;
+
     @GetMapping
     public Map<String, Object> getHealthStatus(){
         Map<String, Object> healthStatus = new HashMap<>();
@@ -30,13 +33,14 @@ public class HealthController {
         //Informações gerais
 
         healthStatus.put("applicationName", appName);
-        healthStatus.put("version", appVersion);
+        healthStatus.put("version", aboutService.version());
         healthStatus.put("status", "UP");
         healthStatus.put("timestamp", LocalDateTime.now());
 
         //Tempo de execução do servidor
         long uptime = ManagementFactory.getRuntimeMXBean().getUptime();
         healthStatus.put("uptime", uptime + " ms");
+        healthStatus.put("uptimeSeconds", uptime / 1000);
 
         //Recursos do sistema
         Runtime runtime = Runtime.getRuntime();
