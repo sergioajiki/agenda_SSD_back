@@ -210,7 +210,7 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 - **Sintoma de banco no caminho errado:** dados vazios e um `agendadb.mv.db` novo, de ~24 KB. O H2 cria um banco vazio quando não encontra o arquivo. Isso aconteceu no dev em 27/11/2026, depois do rename acima.
 - **Mudanças de schema** acontecem sozinhas ao subir (`ddl-auto=update`): faça um backup antes de subir uma versão nova.
 - Subir em produção: `SPRING_PROFILES_ACTIVE=prod` + `JWT_SECRET` + `CORS_ALLOWED_ORIGINS`.
-- **Nome do jar:** fixo em `target/agenda_SSD_back.jar` (`<finalName>` no `pom.xml`, desde 01/12/2026), para o serviço `AgendaBackend` não precisar ser reconfigurado a cada versão. Até a 1.3.0 o nome levava a versão (`agenda_SSD_back-1.3.0.jar`). No primeiro deploy depois dessa mudança, rodar uma vez `nssm set AgendaBackend AppParameters "-jar targetagenda_SSD_back.jar"`.
+- **Nome do jar:** fixo em `target/agenda_SSD_back.jar` (`<finalName>` no `pom.xml`, desde 01/12/2026), para o serviço `AgendaBackend` não precisar ser reconfigurado a cada versão. Até a 1.3.0 o nome levava a versão (`agenda_SSD_back-1.3.0.jar`). No primeiro deploy depois dessa mudança, rodar uma vez `nssm set AgendaBackend AppParameters "-jar target\agenda_SSD_back.jar"`.
 
 ### Testar sem tocar no banco de desenvolvimento
 
