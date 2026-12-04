@@ -36,7 +36,7 @@ TV / monitor (/display)      ──┘          │
 |---|---|---|
 | `users` | `User` | `role` (`USER`/`ADMIN`), `enabled`, `mustChangePassword`, senha em bcrypt |
 | `meetings` | `Meeting` | local (`MeetingRoom`: sala física ou `ONLINE`), data, início/fim, dono (`hostUser`) |
-| `log` | `LogUpdate` | auditoria de criação/edição/exclusão de reunião |
+| `log` | `LogUpdate` | auditoria de criação/edição/exclusão de reunião. `updated_by` é **quem fez a ação** (o usuário do token): desde a 1.6.0 também na edição e na exclusão, que até a 1.5.0 gravavam o dono da reunião — um ADMIN alterando a reunião de outra pessoa ficava registrado como se fosse ela. `MeetingService.verificarPermissao` devolve esse usuário para o `registerLog`. |
 | `display_settings` | `DisplaySettings` | **linha única** (`id = 1`): carrossel e configuração do banner |
 | `display_banner` | `DisplayBanner` | **linha única** (`id = 1`): a imagem do banner |
 

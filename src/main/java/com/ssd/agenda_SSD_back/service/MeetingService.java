@@ -69,10 +69,12 @@ public class MeetingService {
     public void deleteMeeting(Long id, String requestingUserEmail) {
         Meeting existingMeeting = meetingRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Reunião não encontrada com ID: " + id));
-        // Verifica permissão
-        verificarPermissao(existingMeeting, requestingUserEmail);
-        // Registra Log de exclusão
-        registerLog("DELETE", null, existingMeeting.getId(), existingMeeting.getMeetingRoom().getLabel(), existingMeeting.getHostUser());
+        // Verifica permissão (e guarda quem está excluindo, para o log)
+        User requestingUser = verificarPermissao(existingMeeting, requestingUserEmail);
+        // Registra Log de exclusão — em nome de quem excluiu, não do dono da
+        // reunião (até a 1.5.0 era o dono: um ADMIN excluindo a reunião de
+        // outra pessoa ficava registrado como se a própria pessoa tivesse feito)
+        registerLog("DELETE", null, existingMeeting.getId(), existingMeeting.getMeetingRoom().getLabel(), requestingUser);
         meetingRepository.delete(existingMeeting);
     }
 
@@ -100,8 +102,8 @@ public class MeetingService {
         Meeting existingMeeting = meetingRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Reunião não encontrada com ID: " + id));
 
-        //  Apenas criador ou ADMIN pode alterar
-        verificarPermissao(existingMeeting, requestingUserEmail);
+        //  Apenas criador ou ADMIN pode alterar (e guarda quem está alterando, para o log)
+        User requestingUser = verificarPermissao(existingMeeting, requestingUserEmail);
 
         // O dono da reunião não muda numa edição — o front não manda mais
         // "userId" no corpo (o dono só é decidido na criação, a partir do
@@ -138,8 +140,8 @@ public class MeetingService {
         existingMeeting.setMeetingRoom(updatedMeeting.getMeetingRoom());
         existingMeeting.setHostUser(updatedMeeting.getHostUser());
 
-        // Registra Log de atualização
-        registerLog("UPDATE", changes, existingMeeting.getId(), existingMeeting.getMeetingRoom().getLabel(), existingMeeting.getHostUser());
+        // Registra Log de atualização — em nome de quem alterou (ver deleteMeeting)
+        registerLog("UPDATE", changes, existingMeeting.getId(), existingMeeting.getMeetingRoom().getLabel(), requestingUser);
 
         return meetingRepository.save(existingMeeting);
     }
@@ -160,7 +162,8 @@ public class MeetingService {
         logUpdateRepository.save(log);
     }
 
-    private void verificarPermissao(Meeting meeting, String requestingUserEmail) {
+    /** Confere se quem pede é o dono da reunião ou ADMIN e devolve esse usuário (para o log). */
+    private User verificarPermissao(Meeting meeting, String requestingUserEmail) {
         // O email vem do token JWT (Authentication.getName()), não mais de um
         // parâmetro que o próprio cliente informava — por isso dá pra confiar
         // nele pra decidir permissão.
@@ -173,6 +176,7 @@ public class MeetingService {
         if (!isOwner && !isAdmin) {
             throw new BusinessRuleException("Somente o criador da reunião ou um administrador pode executar esta ação.");
         }
+        return requestingUser;
     }
 
 }

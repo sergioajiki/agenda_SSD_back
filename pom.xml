@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.ssd</groupId>
 	<artifactId>agenda_SSD_back</artifactId>
-	<version>1.5.0</version>
+	<version>1.6.0</version>
 	<name>agenda_SSD_back</name>
 	<description>Aplicação de agendamento de reuniões</description>
 	<url/>
