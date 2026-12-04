@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.ssd</groupId>
 	<artifactId>agenda_SSD_back</artifactId>
-	<version>1.6.0</version>
+	<version>1.6.1</version>
 	<name>agenda_SSD_back</name>
 	<description>Aplicação de agendamento de reuniões</description>
 	<url/>
@@ -178,6 +178,29 @@
 						<spring.profiles.active>test</spring.profiles.active>
 					</systemPropertyVariables>
 				</configuration>
+			</plugin>
+			<!-- Cobertura dos testes (JaCoCo): `./mvnw test` gera o relatório em
+			     target/site/jacoco/index.html. Só como referência — não barra o
+			     build por porcentagem (ver runbook "Testes Automatizados"). -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

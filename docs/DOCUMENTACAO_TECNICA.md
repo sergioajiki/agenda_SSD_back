@@ -123,7 +123,7 @@ Quem decide **quando** renovar é o front (só enquanto há atividade do usuári
 
 401 e 403 do Spring Security e todos os erros tratados em `GeneralControllerAdvice` devolvem o mesmo corpo (`Problem`): `{status, message, detail, errors}`, em UTF-8.
 
-O login é exceção: responde **sem corpo** — 401 para senha errada ou usuário desativado, 400 para e-mail não cadastrado. O front mostra a mesma mensagem nos casos, para não revelar quais e-mails existem.
+O login é exceção: responde **sem corpo** e **sempre 401** quando não entra — senha errada, usuário desativado ou e-mail não cadastrado —, para não revelar quais e-mails existem. Até a 1.6.0, e-mail não cadastrado dava 400, e pela diferença dava para descobrir os e-mails cadastrados (achado da etapa 2 dos testes, corrigido na 1.6.1; teste `ApiSecurityTest.unknownEmailLooksLikeWrongPassword`).
 
 ---
 

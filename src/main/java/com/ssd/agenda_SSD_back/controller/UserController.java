@@ -8,6 +8,7 @@ import com.ssd.agenda_SSD_back.dto.UserRequestDto;
 import com.ssd.agenda_SSD_back.dto.UserResponseDto;
 import com.ssd.agenda_SSD_back.dto.UserUpdateDto;
 import com.ssd.agenda_SSD_back.entity.User;
+import com.ssd.agenda_SSD_back.exception.NotFoundException;
 import com.ssd.agenda_SSD_back.security.JwtService;
 import com.ssd.agenda_SSD_back.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -147,7 +148,11 @@ public class UserController {
             String token = jwtService.generateToken(loggedUser.getEmail(), loggedUser.getRole().name());
 
             return ResponseEntity.ok(LoginResponseDto.fromEntity(loggedUser, token));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NotFoundException e) {
+            // E-mail não cadastrado, senha errada e usuário desativado: sempre
+            // 401 sem corpo. Até a 1.6.0, e-mail não cadastrado caía no 400
+            // abaixo, e pela diferença dava para descobrir quais e-mails
+            // existem (achado da etapa 2 dos testes, 04/12/2026).
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
