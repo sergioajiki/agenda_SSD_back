@@ -69,10 +69,12 @@ Sem essas duas variáveis, a subida falha de propósito (erro de placeholder nã
 |---|---|
 | `./mvnw spring-boot:run` | Sobe a aplicação (perfil `dev` por padrão) |
 | `./mvnw clean package` | Gera o `.jar` de produção em `target/` |
-| `./mvnw clean package -DskipTests` | **Obrigatório na máquina de hospedagem** — ver aviso abaixo |
+| `./mvnw clean package -DskipTests` | Gera o `.jar` sem rodar os testes (o roteiro de deploy do notebook usa este) |
 | `./mvnw test` | Roda os testes |
 
-> **Na máquina que hospeda o banco real, sempre `-DskipTests`** (ou `SPRING_PROFILES_ACTIVE=prod` no mesmo terminal). O único teste (`contextLoads()`) sobe o contexto completo no perfil `dev`, contra o mesmo `./data/agendadb.mv.db` — e o `ddl-auto=update` pode alterar o banco real. Já aconteceu de o arquivo do banco de produção mudar depois de um build.
+> **Testes isolados do banco (desde 04/12/2026):** todo teste roda no perfil `test` (`src/test/resources/application-test.properties`, ligado pelo `maven-surefire-plugin` no `pom.xml` e por `@ActiveProfiles("test")`), com H2 **em memória**, sem `data.sql` e sem backup agendado. Não abrem mais o `./data/agendadb.mv.db` — antes, o `contextLoads()` subia no perfil `dev` contra esse arquivo, podia alterar o banco real pelo `ddl-auto=update` e falhava com o backend rodando ("The file is locked"). O `-DskipTests` no notebook deixou de ser uma proteção e ficou só para o build ser mais rápido.
+>
+> Cronograma de implantação dos testes: runbook “Testes Automatizados: Cronograma”.
 
 ## Endpoints da API
 
@@ -139,7 +141,7 @@ src/main/java/com/ssd/agenda_SSD_back/
 - **ENUM nativo do H2**: o Hibernate cria colunas `@Enumerated(STRING)` como `ENUM('A','B')` no H2, e o `ddl-auto=update` não acrescenta valores novos. As opções do banner já são mapeadas como texto (`@JdbcTypeCode(SqlTypes.VARCHAR)`); `mode` (DisplayCarouselMode) e `role` (UserRole) ainda são ENUM — um valor novo nelas exige o mesmo ajuste.
 - **`data/agendadb.mv.db` e `backups/*.zip` estão versionados no git**: um `git pull` na máquina de hospedagem pode tentar sobrescrever o banco real. Antes de um pull lá, copie o banco pra fora do repositório e devolva depois.
 - **`data.sql` mistura dado real com seed de dev**: tem nomes/emails institucionais reais com hash bcrypt real, junto com usuários de teste. Precisa de atenção antes de apontar esse projeto pra um banco que não seja o de desenvolvimento local.
-- **Sem testes automatizados**: toda a superfície de autenticação, gestão de acessos e senha temporária foi validada manualmente — nada está protegido contra regressão por CI.
+- **Poucos testes automatizados (em implantação desde 04/12/2026)**: por enquanto só o `contextLoads()`, já isolado num H2 em memória. Autenticação, gestão de acessos e senha temporária ainda foram validadas só manualmente; o cronograma prevê os testes de regra (MeetingService, UserService) e de API/segurança nas próximas etapas, e o CI no GitHub Actions no fim.
 - **Sem migração de schema versionada** (Flyway/Liquibase): `ddl-auto=update` cria/ajusta tabelas automaticamente, o que não é ideal pra um ambiente de produção de verdade.
 - Checagem de sobreposição de horário é check-then-act sem lock — pode falhar sob concorrência real.
 

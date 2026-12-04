@@ -116,6 +116,12 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Simula usuário logado / ADMIN nos testes (@WithMockUser, MockMvc) -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 
 	</dependencies>
 
@@ -159,6 +165,18 @@
 						<includeOnlyProperty>^git.dirty$</includeOnlyProperty>
 					</includeOnlyProperties>
 					<commitIdGenerationMode>flat</commitIdGenerationMode>
+				</configuration>
+			</plugin>
+			<!-- Todos os testes rodam com o perfil "test" (src/test/resources/
+			     application-test.properties): banco H2 em memória, sem data.sql e sem
+			     backup agendado. A versão do plugin vem do spring-boot-starter-parent. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<spring.profiles.active>test</spring.profiles.active>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 		</plugins>
