@@ -71,10 +71,13 @@ Sem essas duas variáveis, a subida falha de propósito (erro de placeholder nã
 | `./mvnw clean package` | Gera o `.jar` de produção em `target/` |
 | `./mvnw clean package -DskipTests` | Gera o `.jar` sem rodar os testes (o roteiro de deploy do notebook usa este) |
 | `./mvnw test` | Roda os testes |
+| `java scripts/TestDocs.java` | Gera `docs/TESTES.md`, a lista de todos os testes (`--check` só confere) |
 
 > **Testes isolados do banco (desde 04/12/2026):** todo teste roda no perfil `test` (`src/test/resources/application-test.properties`, ligado pelo `maven-surefire-plugin` no `pom.xml` e por `@ActiveProfiles("test")`), com H2 **em memória**, sem `data.sql` e sem backup agendado. Não abrem mais o `./data/agendadb.mv.db` — antes, o `contextLoads()` subia no perfil `dev` contra esse arquivo, podia alterar o banco real pelo `ddl-auto=update` e falhava com o backend rodando ("The file is locked"). O `-DskipTests` no notebook deixou de ser uma proteção e ficou só para o build ser mais rápido.
 >
 > **Testes no GitHub (CI, desde 07/12/2026):** `.github/workflows/ci.yml` roda `./mvnw test` a cada push na `main` e em cada pull request (Java 21, Ubuntu). O resultado aparece como ✓ ou ✗ ao lado do commit no GitHub e na aba **Actions**; o relatório de cobertura do JaCoCo fica para baixar na página da execução (artefato `jacoco`). Para rodar sem um push novo: aba Actions → CI → **Run workflow**.
+>
+> **Lista completa, teste por teste: [`docs/TESTES.md`](docs/TESTES.md).** É gerada a partir dos `@DisplayName` por `java scripts/TestDocs.java`, sem rodar os testes. Ela marca com 🐞 os testes que protegem um defeito já corrigido. O CI roda `java scripts/TestDocs.java --check` e dá ✗ se a lista não bater com os testes: ao criar, renomear ou apagar um teste, gere de novo e faça commit do arquivo junto. Toda classe de teste nova precisa de uma linha de descrição em `CLASS_INFO`, e todo teste de correção de defeito, de uma linha em `REGRESSIONS` (os dois no próprio `TestDocs.java`). Todo teste novo deve ter `@DisplayName` em português.
 >
 > **Regras:**
 > 1. **Deploy só de commit com ✓.** Antes do `git pull` no notebook, confira que o commit que vai subir passou no CI (o build lá continua com `-DskipTests`, porque o teste já rodou no GitHub).

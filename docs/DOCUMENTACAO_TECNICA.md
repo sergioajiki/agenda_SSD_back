@@ -202,7 +202,7 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 
 ## 6. Testes automatizados (desde 04/12/2026)
 
-67 testes, `./mvnw test`; a lista por classe está no README (Estado atual). Aqui, as decisões:
+67 testes, `./mvnw test`. A lista de todos os testes, um a um, está em [`TESTES.md`](TESTES.md). Ela é gerada por `scripts/TestDocs.java`, um programa Java de arquivo único que lê os `@DisplayName` do código-fonte e conta cada caso dos parametrizados, e o CI confere se está em dia. Aqui, as decisões:
 
 - **Três camadas:**
   - regras de negócio com Mockito, sem banco nem Spring (`MeetingServiceTest`, `UserServiceTest`, `UtilsTest`);

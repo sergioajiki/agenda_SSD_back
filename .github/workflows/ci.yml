@@ -38,6 +38,10 @@ jobs:
       - name: Testes
         run: bash ./mvnw -B -ntp test
 
+      # docs/TESTES.md precisa listar exatamente os testes que existem
+      - name: Lista de testes em dia
+        run: java scripts/TestDocs.java --check
+
       # Relatório de cobertura do JaCoCo para baixar na página da execução
       - name: Relatório de cobertura
         if: always()
