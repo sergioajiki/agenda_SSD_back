@@ -2,7 +2,7 @@
 
 Complementa o [README](../README.md) (que cobre como rodar, endpoints e regras de negócio) com **como as coisas funcionam por dentro e por quê**. Front-end correspondente: [`agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md`](../../agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md).
 
-Atualizado em 27/11/2026.
+Atualizado em 07/12/2026 (versão 1.6.1 e testes automatizados).
 
 ---
 
@@ -25,6 +25,7 @@ TV / monitor (/display)      ──┘          │
 |---|---|---|
 | `dev` | padrão (`spring.profiles.default=dev`) | console H2 aberto, log SQL verboso, `JWT_SECRET`/`CORS_ALLOWED_ORIGINS` com fallback fixo |
 | `prod` | `SPRING_PROFILES_ACTIVE=prod` | console H2 fechado, log discreto, sem fallback de segredo/CORS |
+| `test` | só nos testes (`maven-surefire-plugin` no `pom.xml` + `@ActiveProfiles("test")`) | H2 **em memória** criado do zero, sem `data.sql`, sem backup agendado (`backup.cron=-`), segredo e CORS fixos (`src/test/resources/application-test.properties`) |
 
 **`data.sql`:** o perfil `prod` define `spring.sql.init.mode=never` (desde a 1.3.0; antes estava só no notebook). O perfil `dev` não define. No padrão do Spring Boot (`embedded`), o script só roda em banco em memória — com `jdbc:h2:file:` ele **não** roda (um banco novo sobe sem os usuários do seed). Se alguém definir `spring.sql.init.mode=always`, ele passa a rodar no banco real, que mistura dados reais com seed de dev: não fazer isso.
 
@@ -199,7 +200,23 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 
 ---
 
-## 6. Operação
+## 6. Testes automatizados (desde 04/12/2026)
+
+67 testes, `./mvnw test`; a lista por classe está no README (Estado atual). Aqui, as decisões:
+
+- **Três camadas:**
+  - regras de negócio com Mockito, sem banco nem Spring (`MeetingServiceTest`, `UserServiceTest`, `UtilsTest`);
+  - a consulta de sobreposição contra o H2 de verdade com `@DataJpaTest` (`MeetingRepositoryTest`): horários encostados não conflitam, qualquer pedaço em comum conflita, a edição ignora a própria reunião;
+  - API e segurança de ponta a ponta com `@SpringBootTest` + MockMvc + `@Transactional` (`ApiSecurityTest`): rotas públicas e protegidas, 403 de USER nas rotas de ADMIN, token malformado/vencido/de outro segredo, usuário desativado, renovação, formato de erro, log de quem excluiu (M1) e o login sempre 401.
+- **Tokens nos testes** são gerados pelo próprio `JwtService` com o segredo do perfil `test`; os vencidos e os de outro segredo, com a biblioteca `jjwt` direto.
+- **Banco isolado:** perfil `test` (seção 1). Antes de 04/12/2026 o `contextLoads()` abria o `./data/agendadb.mv.db` no perfil `dev`, podia alterá-lo e falhava com o backend rodando ("The file is locked").
+- **Cobertura:** JaCoCo 0.8.16, relatório em `target/site/jacoco/index.html` a cada `./mvnw test` (67% das linhas em 04/12/2026). Só referência: não reprova o build por porcentagem.
+- **CI:** `.github/workflows/ci.yml` roda `./mvnw -B test` a cada push na `main` e em pull requests (Java 21 Temurin, Ubuntu, cerca de 50 s) e guarda o relatório do JaCoCo como artefato. Usa `bash ./mvnw` porque o `mvnw` está no git sem permissão de execução.
+- **Regra:** toda correção de defeito vem com um teste que falha sem ela (ex.: `unknownEmailLooksLikeWrongPassword`, login 1.6.1).
+
+---
+
+## 7. Operação
 
 - **Antes do deploy, o commit precisa estar com ✓ no CI** (GitHub Actions, `.github/workflows/ci.yml`, desde 07/12/2026). O CI roda os testes a cada push; o notebook não precisa rodá-los de novo.
 - **Build na máquina de hospedagem: `./mvnw clean package -DskipTests`.** Até 04/12/2026 isso era uma proteção: o `contextLoads()` subia no perfil `dev` contra o arquivo de banco real, e o `ddl-auto=update` podia alterá-lo (em 24/08 o arquivo mudou depois de um build e foi restaurado do backup). Desde então os testes usam o perfil `test`, com H2 em memória, e o `-DskipTests` só deixa o build mais rápido.
@@ -224,7 +241,7 @@ Sobe uma segunda instância na porta 8081 com um banco descartável (`--jwt.expi
 
 ---
 
-## 7. Configuração (`application.properties`)
+## 8. Configuração (`application.properties`)
 
 | Propriedade | Valor | Para quê |
 |---|---|---|
