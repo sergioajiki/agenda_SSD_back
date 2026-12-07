@@ -1,0 +1,56 @@
+# Testes automáticos do back (etapa 5 do runbook "Testes Automatizados").
+# Roda a cada push e pull request; o resultado aparece como ✓ ou ✗ ao lado
+# do commit no GitHub. Regra do deploy: só sobe para o notebook um commit
+# com ✓ (ver README, seção Testes).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # botão "Run workflow" na aba Actions
+
+# Dois pushes seguidos: cancela a execução antiga, fica só a do último.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  back:
+    name: Testes (JUnit) e cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # Perfil "test" (H2 em memória) ligado pelo surefire no pom.xml: não
+      # usa o banco de dev nem o de produção. "bash" porque o mvnw está no
+      # git sem permissão de execução (o projeto é mantido no Windows).
+      - name: Testes
+        run: bash ./mvnw -B -ntp test
+
+      # Relatório de cobertura do JaCoCo para baixar na página da execução
+      - name: Relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+
+      # Quando algum teste falha, o detalhe de cada um fica aqui
+      - name: Relatórios dos testes
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/

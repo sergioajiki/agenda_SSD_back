@@ -201,7 +201,8 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 
 ## 6. Operação
 
-- **Build na máquina de hospedagem: sempre `./mvnw clean package -DskipTests`.** O teste `contextLoads()` sobe o contexto completo no perfil `dev` contra o mesmo arquivo de banco, e o `ddl-auto=update` pode alterar o banco real (em 24/08 o arquivo mudou depois de um build e foi restaurado do backup).
+- **Antes do deploy, o commit precisa estar com ✓ no CI** (GitHub Actions, `.github/workflows/ci.yml`, desde 07/12/2026). O CI roda os testes a cada push; o notebook não precisa rodá-los de novo.
+- **Build na máquina de hospedagem: `./mvnw clean package -DskipTests`.** Até 04/12/2026 isso era uma proteção: o `contextLoads()` subia no perfil `dev` contra o arquivo de banco real, e o `ddl-auto=update` podia alterá-lo (em 24/08 o arquivo mudou depois de um build e foi restaurado do backup). Desde então os testes usam o perfil `test`, com H2 em memória, e o `-DskipTests` só deixa o build mais rápido.
 - **Banco e git:**
   - Até o commit `91da807` (27/10/2026), `data/agendadb.mv.db` era versionado. Esse commit o renomeou para `data/agendadbold.mv.db`. Para o git, isso **apaga** `data/agendadb.mv.db`, que no notebook é o banco de produção.
   - Desde 27/11/2026, o `.gitignore` ignora `data/agendadb.mv.db` e `data/agendadb.lock.db`.

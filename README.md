@@ -74,6 +74,12 @@ Sem essas duas variáveis, a subida falha de propósito (erro de placeholder nã
 
 > **Testes isolados do banco (desde 04/12/2026):** todo teste roda no perfil `test` (`src/test/resources/application-test.properties`, ligado pelo `maven-surefire-plugin` no `pom.xml` e por `@ActiveProfiles("test")`), com H2 **em memória**, sem `data.sql` e sem backup agendado. Não abrem mais o `./data/agendadb.mv.db` — antes, o `contextLoads()` subia no perfil `dev` contra esse arquivo, podia alterar o banco real pelo `ddl-auto=update` e falhava com o backend rodando ("The file is locked"). O `-DskipTests` no notebook deixou de ser uma proteção e ficou só para o build ser mais rápido.
 >
+> **Testes no GitHub (CI, desde 07/12/2026):** `.github/workflows/ci.yml` roda `./mvnw test` a cada push na `main` e em cada pull request (Java 21, Ubuntu). O resultado aparece como ✓ ou ✗ ao lado do commit no GitHub e na aba **Actions**; o relatório de cobertura do JaCoCo fica para baixar na página da execução (artefato `jacoco`). Para rodar sem um push novo: aba Actions → CI → **Run workflow**.
+>
+> **Regras:**
+> 1. **Deploy só de commit com ✓.** Antes do `git pull` no notebook, confira que o commit que vai subir passou no CI (o build lá continua com `-DskipTests`, porque o teste já rodou no GitHub).
+> 2. **Toda correção de defeito vem com um teste** que falha sem a correção e passa com ela — como o `unknownEmailLooksLikeWrongPassword` (login 1.6.1) e o teste do log mostrando quem excluiu (M1).
+>
 > Cronograma de implantação dos testes: runbook “Testes Automatizados: Cronograma”.
 
 ## Endpoints da API
@@ -141,12 +147,11 @@ src/main/java/com/ssd/agenda_SSD_back/
 - **ENUM nativo do H2**: o Hibernate cria colunas `@Enumerated(STRING)` como `ENUM('A','B')` no H2, e o `ddl-auto=update` não acrescenta valores novos. As opções do banner já são mapeadas como texto (`@JdbcTypeCode(SqlTypes.VARCHAR)`); `mode` (DisplayCarouselMode) e `role` (UserRole) ainda são ENUM — um valor novo nelas exige o mesmo ajuste.
 - **`data/agendadb.mv.db` e `backups/*.zip` estão versionados no git**: um `git pull` na máquina de hospedagem pode tentar sobrescrever o banco real. Antes de um pull lá, copie o banco pra fora do repositório e devolva depois.
 - **`data.sql` mistura dado real com seed de dev**: tem nomes/emails institucionais reais com hash bcrypt real, junto com usuários de teste. Precisa de atenção antes de apontar esse projeto pra um banco que não seja o de desenvolvimento local.
-- **Testes automatizados em implantação (desde 04/12/2026)**: 67 testes, cobertura de linhas de 67% (`target/site/jacoco/index.html`, gerado pelo `./mvnw test`, só como referência).
+- **Testes automatizados (desde 04/12/2026, no GitHub Actions desde 07/12/2026)**: 67 testes, cobertura de linhas de 67% (`target/site/jacoco/index.html`, gerado pelo `./mvnw test`, só como referência).
   - Regras: `MeetingServiceTest`, `UserServiceTest`, `UtilsTest` (Mockito, sem banco).
   - Banco: `MeetingRepositoryTest` — a consulta de sobreposição (horários encostados não conflitam; qualquer pedaço em comum conflita; outra sala/dia não; a edição ignora a própria reunião).
   - API e segurança: `ApiSecurityTest` (MockMvc + H2) — rotas públicas e protegidas, 403 para usuário comum nas rotas de ADMIN, token malformado/vencido/de outro segredo, usuário desativado com token válido, renovação relendo o perfil, login, erros com `detail` e o log mostrando quem excluiu (M1).
   - **Achado corrigido na 1.6.1:** no login, e-mail não cadastrado devolvia **400** e senha errada **401**; pela diferença dava para descobrir quais e-mails existem. Agora é 401 nos dois casos (teste `unknownEmailLooksLikeWrongPassword`).
-  - Falta o CI no GitHub Actions — ver o runbook “Testes Automatizados: Cronograma”.
 - **Sem migração de schema versionada** (Flyway/Liquibase): `ddl-auto=update` cria/ajusta tabelas automaticamente, o que não é ideal pra um ambiente de produção de verdade.
 - Checagem de sobreposição de horário é check-then-act sem lock — pode falhar sob concorrência real.
 
