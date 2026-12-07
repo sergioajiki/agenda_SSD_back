@@ -2,7 +2,7 @@
 
 > **Gerado automaticamente** por `java scripts/TestDocs.java` a partir dos `@DisplayName` dos testes. Não edite à mão: mude o teste (ou as descrições em `scripts/TestDocs.java`) e gere de novo. O CI roda `java scripts/TestDocs.java --check` e reprova o commit se esta lista não bater com os testes.
 
-**67 testes** (54 métodos; os parametrizados contam um teste por caso, como no `./mvnw test`) em 6 classes. Rodar: `./mvnw test`. Como e por que os testes são feitos assim: `docs/DOCUMENTACAO_TECNICA.md`, seção 6.
+**90 testes** (77 métodos; os parametrizados contam um teste por caso, como no `./mvnw test`) em 8 classes. Rodar: `./mvnw test`. Como e por que os testes são feitos assim: `docs/DOCUMENTACAO_TECNICA.md`, seção 6.
 
 🐞 = o teste protege a correção de um defeito real (regra: toda correção vem com um teste).
 
@@ -11,12 +11,14 @@
 | Classe | Área | Testes |
 |---|---|---:|
 | [`AgendaSsdBackApplicationTests`](#agendassdbackapplicationtests) | Aplicação | 1 |
-| [`ApiSecurityTest`](#apisecuritytest) | API e segurança | 21 |
+| [`ApiSecurityTest`](#apisecuritytest) | API e segurança | 25 |
+| [`HolidayRepositoryTest`](#holidayrepositorytest) | Banco | 4 |
 | [`MeetingRepositoryTest`](#meetingrepositorytest) | Banco | 4 |
+| [`HolidayServiceTest`](#holidayservicetest) | Feriados (regras) | 15 |
 | [`MeetingServiceTest`](#meetingservicetest) | Reuniões (regras) | 13 |
 | [`UserServiceTest`](#userservicetest) | Usuários (regras) | 12 |
 | [`UtilsTest`](#utilstest) | Utilitários | 16 |
-| **Total** | | **67** |
+| **Total** | | **90** |
 
 ## Defeitos corrigidos protegidos por teste
 
@@ -65,6 +67,22 @@ Ponta a ponta pela API (MockMvc + H2): rotas públicas e protegidas, perfis, tok
 15. M1 pela API: ADMIN exclui a reunião da Ana e o log mostra o ADMIN; outra pessoa não consegue excluir 🐞
 16. o dono é quem está logado, mesmo mandando o userId de outra pessoa
 
+**Feriados pela API**
+
+17. lista de feriados e anos gravados respondem sem login
+18. importar feriados: sem token dá 401, usuário comum dá 403
+19. ADMIN importa, a consulta pública mostra, e o feriado movido de 13/10 para 28/10 dá 1 novo e 1 removido
+20. importação com erro volta 400 com os problemas no detail e não grava nada
+
+## HolidayRepositoryTest
+
+Consultas de feriados contra o H2 de verdade: período, apagar um ano sem tocar nos vizinhos, contagem por ano e data única (@DataJpaTest).
+
+1. busca por período inclui as duas pontas e vem em ordem de data
+2. apagar 2027 preserva 31/12/2026 e 01/01/2028
+3. contagem por ano, do mais antigo ao mais novo
+4. a data é única: um segundo feriado no mesmo dia é recusado pelo banco
+
 ## MeetingRepositoryTest
 
 A consulta de sobreposição de horário contra o H2 de verdade (@DataJpaTest).
@@ -73,6 +91,34 @@ A consulta de sobreposição de horário contra o H2 de verdade (@DataJpaTest).
 2. qualquer pedaço em comum conflita: começo, fim, dentro e por fora
 3. outra sala ou outro dia não conflita
 4. na edição, a própria reunião não conta como conflito; outra reunião conta
+
+## HolidayServiceTest
+
+Troca de um ano de feriados pela lista importada: resumo do que mudou, recusas sem gravar nada e o registro na Atividade (Mockito, sem banco).
+
+**Trocar os feriados de um ano**
+
+1. apaga e grava só entre 01/01 e 31/12 do ano importado
+2. apaga antes de gravar, com flush entre os dois (senão a data única colidiria)
+3. Dia do Servidor de 13/10 para 28/10: 1 novo, 0 alterados, 1 removido
+4. mesma data com outro título, tipo ou horário conta como alterada; igual não conta
+5. espaços em volta do título são retirados e não contam como alteração
+6. lista vazia apaga o ano
+7. registra na Atividade como HOLIDAYS, local "Feriados", com o ADMIN que importou e o resumo
+
+**Recusas: nada é gravado**
+
+8. data de outro ano (PUT de 2027 com 25/12/2026)
+9. data repetida
+10. sem data, sem nome, nome longo demais ou sem tipo
+11. expediente fora do horário da agenda (antes de 07:00 ou depois de 18:00)
+12. ano fora de 2000–2100 ou mais de 100 linhas
+13. a mensagem lista no máximo 5 problemas e diz quantos sobraram
+
+**Consultar**
+
+14. período invertido ou de mais de 400 dias é recusado
+15. anos gravados vêm com a quantidade de feriados de cada um
 
 ## MeetingServiceTest
 

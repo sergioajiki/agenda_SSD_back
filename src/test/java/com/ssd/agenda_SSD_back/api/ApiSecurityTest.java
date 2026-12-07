@@ -33,6 +33,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -265,6 +266,76 @@ class ApiSecurityTest {
             mvc.perform(withToken(post("/api/meeting"), ana).contentType(MediaType.APPLICATION_JSON).content(json))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.userName").value("Ana Souza"));
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    @Nested
+    @DisplayName("Feriados pela API")
+    class Holidays {
+
+        private static final String YEAR_2027 = "["
+                + "{\"date\":\"2027-02-10\",\"title\":\"Quarta-feira de Cinzas (ponto facultativo até às 13h)\",\"type\":\"FACULTATIVO\",\"until\":\"13:00\"},"
+                + "{\"date\":\"2027-10-13\",\"title\":\"Dia do Servidor Público\",\"type\":\"FACULTATIVO\",\"until\":null}"
+                + "]";
+
+        @Test
+        @DisplayName("lista de feriados e anos gravados respondem sem login")
+        void publicReads() throws Exception {
+            mvc.perform(get("/api/holidays").param("from", "2027-01-01").param("to", "2027-12-31")).andExpect(status().isOk());
+            mvc.perform(get("/api/holidays/years")).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("importar feriados: sem token dá 401, usuário comum dá 403")
+        void importNeedsAdmin() throws Exception {
+            mvc.perform(importYear(2027, YEAR_2027)).andExpect(status().isUnauthorized());
+            mvc.perform(withToken(importYear(2027, YEAR_2027), ana)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/holidays/years")).andExpect(jsonPath("$.length()").value(0));
+        }
+
+        @Test
+        @DisplayName("ADMIN importa, a consulta pública mostra, e o feriado movido de 13/10 para 28/10 dá 1 novo e 1 removido")
+        void adminImportsAndMoves() throws Exception {
+            mvc.perform(withToken(importYear(2027, YEAR_2027), admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.added").value(2));
+
+            mvc.perform(withToken(importYear(2027, YEAR_2027.replace("2027-10-13", "2027-10-28")), admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(2))
+                    .andExpect(jsonPath("$.added").value(1))
+                    .andExpect(jsonPath("$.changed").value(0))
+                    .andExpect(jsonPath("$.removed").value(1));
+
+            mvc.perform(get("/api/holidays").param("from", "2027-01-01").param("to", "2027-12-31"))
+                    .andExpect(jsonPath("$.length()").value(2))
+                    .andExpect(jsonPath("$[0].until").value("13:00"))
+                    .andExpect(jsonPath("$[0].type").value("FACULTATIVO"))
+                    .andExpect(jsonPath("$[1].date").value("2027-10-28"))
+                    .andExpect(jsonPath("$[1].until").doesNotExist());
+            mvc.perform(get("/api/holidays/years"))
+                    .andExpect(jsonPath("$[0].year").value(2027))
+                    .andExpect(jsonPath("$[0].count").value(2));
+            mvc.perform(withToken(get("/api/logs"), admin))
+                    .andExpect(jsonPath("$[*].action", hasItem("HOLIDAYS")));
+        }
+
+        @Test
+        @DisplayName("importação com erro volta 400 com os problemas no detail e não grava nada")
+        void invalidImportChangesNothing() throws Exception {
+            mvc.perform(withToken(importYear(2027, YEAR_2027), admin)).andExpect(status().isOk());
+
+            String bad = "[{\"date\":\"2026-12-25\",\"title\":\"Natal\",\"type\":\"NACIONAL\"}]";
+            mvc.perform(withToken(importYear(2027, bad), admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(containsString("data fora de 2027")));
+
+            mvc.perform(get("/api/holidays/years")).andExpect(jsonPath("$[0].count").value(2));
+        }
+
+        private MockHttpServletRequestBuilder importYear(int year, String json) {
+            return put("/api/holidays/" + year).contentType(MediaType.APPLICATION_JSON).content(json);
         }
     }
 

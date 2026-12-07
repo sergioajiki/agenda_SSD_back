@@ -82,6 +82,9 @@ public class SecurityConfig {
                         // (@PreAuthorize em DisplaySettingsController.updateSettings).
                         // A imagem do banner também: é a própria TV que a baixa.
                         .requestMatchers(HttpMethod.GET, "/api/display-settings", "/api/display-settings/banner").permitAll()
+                        // Feriados: a agenda e a TV mostram sem login; importar exige ADMIN
+                        // (@PreAuthorize em HolidayController.replaceYear).
+                        .requestMatchers(HttpMethod.GET, "/api/holidays", "/api/holidays/**").permitAll()
                         // Health check e documentação Swagger também ficam abertos.
                         .requestMatchers("/api/health", "/api/health/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
