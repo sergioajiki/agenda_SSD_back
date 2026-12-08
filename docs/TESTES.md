@@ -2,7 +2,7 @@
 
 > **Gerado automaticamente** por `java scripts/TestDocs.java` a partir dos `@DisplayName` dos testes. Não edite à mão: mude o teste (ou as descrições em `scripts/TestDocs.java`) e gere de novo. O CI roda `java scripts/TestDocs.java --check` e reprova o commit se esta lista não bater com os testes.
 
-**90 testes** (77 métodos; os parametrizados contam um teste por caso, como no `./mvnw test`) em 8 classes. Rodar: `./mvnw test`. Como e por que os testes são feitos assim: `docs/DOCUMENTACAO_TECNICA.md`, seção 6.
+**99 testes** (86 métodos; os parametrizados contam um teste por caso, como no `./mvnw test`) em 8 classes. Rodar: `./mvnw test`. Como e por que os testes são feitos assim: `docs/DOCUMENTACAO_TECNICA.md`, seção 6.
 
 🐞 = o teste protege a correção de um defeito real (regra: toda correção vem com um teste).
 
@@ -11,14 +11,14 @@
 | Classe | Área | Testes |
 |---|---|---:|
 | [`AgendaSsdBackApplicationTests`](#agendassdbackapplicationtests) | Aplicação | 1 |
-| [`ApiSecurityTest`](#apisecuritytest) | API e segurança | 25 |
+| [`ApiSecurityTest`](#apisecuritytest) | API e segurança | 27 |
 | [`HolidayRepositoryTest`](#holidayrepositorytest) | Banco | 4 |
 | [`MeetingRepositoryTest`](#meetingrepositorytest) | Banco | 4 |
-| [`HolidayServiceTest`](#holidayservicetest) | Feriados (regras) | 15 |
+| [`HolidayServiceTest`](#holidayservicetest) | Feriados (regras) | 22 |
 | [`MeetingServiceTest`](#meetingservicetest) | Reuniões (regras) | 13 |
 | [`UserServiceTest`](#userservicetest) | Usuários (regras) | 12 |
 | [`UtilsTest`](#utilstest) | Utilitários | 16 |
-| **Total** | | **90** |
+| **Total** | | **99** |
 
 ## Defeitos corrigidos protegidos por teste
 
@@ -73,6 +73,8 @@ Ponta a ponta pela API (MockMvc + H2): rotas públicas e protegidas, perfis, tok
 18. importar feriados: sem token dá 401, usuário comum dá 403
 19. ADMIN importa, a consulta pública mostra, e o feriado movido de 13/10 para 28/10 dá 1 novo e 1 removido
 20. importação com erro volta 400 com os problemas no detail e não grava nada
+21. um dia por vez: sem token 401, usuário comum 403 em incluir, alterar e excluir
+22. ADMIN inclui um dia sem apagar o resto do ano, muda o Dia do Servidor de data e exclui
 
 ## HolidayRepositoryTest
 
@@ -94,7 +96,7 @@ A consulta de sobreposição de horário contra o H2 de verdade (@DataJpaTest).
 
 ## HolidayServiceTest
 
-Troca de um ano de feriados pela lista importada: resumo do que mudou, recusas sem gravar nada e o registro na Atividade (Mockito, sem banco).
+Troca de um ano de feriados pela lista importada (resumo do que mudou, recusas sem gravar nada), incluir/alterar/excluir um dia só e o registro na Atividade (Mockito, sem banco).
 
 **Trocar os feriados de um ano**
 
@@ -119,6 +121,16 @@ Troca de um ano de feriados pela lista importada: resumo do que mudou, recusas s
 
 14. período invertido ou de mais de 400 dias é recusado
 15. anos gravados vêm com a quantidade de feriados de cada um
+
+**Um dia por vez (incluir, alterar, excluir)**
+
+16. incluir grava só aquele dia, sem tocar no resto do ano, e registra na Atividade
+17. incluir numa data que já tem feriado é recusado, sem gravar
+18. incluir segue as regras da planilha (nome, tipo, horário 07:00–18:00)
+19. alterar muda o feriado de dia (13/10 → 28/10) e o registro diz de onde veio
+20. alterar para uma data que já tem outro feriado é recusado
+21. alterar ou excluir uma data sem feriado avisa que não há feriado nela
+22. excluir apaga só aquele dia e registra na Atividade
 
 ## MeetingServiceTest
 

@@ -9,11 +9,14 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface HolidayRepository extends JpaRepository<Holiday, Long> {
 
     List<Holiday> findByDateBetweenOrderByDate(LocalDate from, LocalDate to);
+
+    Optional<Holiday> findByDate(LocalDate date);
 
     /** Apaga direto no banco (sem carregar as entidades), para a troca do ano. */
     @Modifying

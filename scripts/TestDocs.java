@@ -37,7 +37,7 @@ public class TestDocs {
         CLASS_INFO.put("MeetingServiceTest", new String[] {"Reuniões (regras)", "Criar, editar e excluir reunião: conflito de sala, reunião online, permissões e o log de quem fez (Mockito, sem banco)."});
         CLASS_INFO.put("UserServiceTest", new String[] {"Usuários (regras)", "Login, cadastro com senha temporária, troca de senha e de perfil, desativação (Mockito, sem banco)."});
         CLASS_INFO.put("UtilsTest", new String[] {"Utilitários", "Validação de e-mail, de senha e a descrição dos campos alterados no log."});
-        CLASS_INFO.put("HolidayServiceTest", new String[] {"Feriados (regras)", "Troca de um ano de feriados pela lista importada: resumo do que mudou, recusas sem gravar nada e o registro na Atividade (Mockito, sem banco)."});
+        CLASS_INFO.put("HolidayServiceTest", new String[] {"Feriados (regras)", "Troca de um ano de feriados pela lista importada (resumo do que mudou, recusas sem gravar nada), incluir/alterar/excluir um dia só e o registro na Atividade (Mockito, sem banco)."});
         CLASS_INFO.put("HolidayRepositoryTest", new String[] {"Banco", "Consultas de feriados contra o H2 de verdade: período, apagar um ano sem tocar nos vizinhos, contagem por ano e data única (@DataJpaTest)."});
         CLASS_INFO.put("MeetingRepositoryTest", new String[] {"Banco", "A consulta de sobreposição de horário contra o H2 de verdade (@DataJpaTest)."});
         CLASS_INFO.put("ApiSecurityTest", new String[] {"API e segurança", "Ponta a ponta pela API (MockMvc + H2): rotas públicas e protegidas, perfis, tokens, login, erros e log."});

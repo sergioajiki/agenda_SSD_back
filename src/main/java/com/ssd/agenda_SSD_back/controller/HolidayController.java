@@ -7,6 +7,8 @@ import com.ssd.agenda_SSD_back.service.HolidayService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -47,5 +49,30 @@ public class HolidayController {
                                               @RequestBody List<HolidayDto> items,
                                               Authentication authentication) {
         return holidayService.replaceYear(year, items, authentication.getName());
+    }
+
+    @PostMapping("/day")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Incluir um feriado", description = "Inclui um dia, sem mexer nos outros feriados do ano. Recusa se a data já tiver feriado. Somente ADMIN")
+    public ResponseEntity<HolidayDto> addDay(@RequestBody HolidayDto item, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(holidayService.addDay(item, authentication.getName()));
+    }
+
+    @PutMapping("/day/{date}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Alterar um feriado", description = "Altera o feriado da data do caminho (aaaa-mm-dd). A data do corpo pode ser outra: o feriado muda de dia, se ela estiver livre. Somente ADMIN")
+    public HolidayDto updateDay(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                @RequestBody HolidayDto item,
+                                Authentication authentication) {
+        return holidayService.updateDay(date, item, authentication.getName());
+    }
+
+    @DeleteMapping("/day/{date}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Excluir um feriado", description = "Exclui o feriado da data (aaaa-mm-dd). Não altera reuniões. Somente ADMIN")
+    public ResponseEntity<Void> deleteDay(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                          Authentication authentication) {
+        holidayService.deleteDay(date, authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 }

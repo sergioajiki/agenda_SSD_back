@@ -119,6 +119,109 @@ public class HolidayService {
         return result;
     }
 
+    // ------------------------------------------------------------------
+    // Um dia por vez: incluir um ponto facultativo decretado de última
+    // hora, corrigir um nome ou mudar a data de um feriado sem reimportar
+    // o ano inteiro. Mesmas regras da planilha.
+    // ------------------------------------------------------------------
+
+    /** Inclui um feriado. Recusa se a data já tiver feriado. */
+    @Transactional
+    public HolidayDto addDay(HolidayDto item, String requestingUserEmail) {
+        validateDay(item);
+        holidayRepository.findByDate(item.getDate()).ifPresent(existing -> {
+            throw new BusinessRuleException("Já existe feriado em " + item.getDate().format(BR) + ": " + existing.getTitle());
+        });
+        User user = findUser(requestingUserEmail);
+        Holiday saved = holidayRepository.save(item.toEntity());
+        registerDayLog("incluiu", saved, null, user);
+        return HolidayDto.fromEntity(saved);
+    }
+
+    /**
+     * Altera o feriado da data {@code date}. A data nova (item.date) pode ser
+     * outra — o feriado muda de dia —, desde que ela esteja livre.
+     */
+    @Transactional
+    public HolidayDto updateDay(LocalDate date, HolidayDto item, String requestingUserEmail) {
+        validateDay(item);
+        Holiday holiday = holidayRepository.findByDate(date)
+                .orElseThrow(() -> new NotFoundException("Não há feriado em " + date.format(BR)));
+        if (!item.getDate().equals(date)) {
+            holidayRepository.findByDate(item.getDate()).ifPresent(existing -> {
+                throw new BusinessRuleException("Já existe feriado em " + item.getDate().format(BR) + ": " + existing.getTitle());
+            });
+        }
+        User user = findUser(requestingUserEmail);
+        holiday.setDate(item.getDate());
+        holiday.setTitle(item.getTitle().trim());
+        holiday.setType(item.getType());
+        holiday.setUntilTime(item.getUntil());
+        Holiday saved = holidayRepository.save(holiday);
+        registerDayLog("alterou", saved, date.equals(item.getDate()) ? null : date, user);
+        return HolidayDto.fromEntity(saved);
+    }
+
+    /** Exclui o feriado da data. Não mexe em reuniões. */
+    @Transactional
+    public void deleteDay(LocalDate date, String requestingUserEmail) {
+        Holiday holiday = holidayRepository.findByDate(date)
+                .orElseThrow(() -> new NotFoundException("Não há feriado em " + date.format(BR)));
+        User user = findUser(requestingUserEmail);
+        holidayRepository.delete(holiday);
+        registerDayLog("excluiu", holiday, null, user);
+    }
+
+    private void validateDay(HolidayDto item) {
+        if (item == null) {
+            throw new BusinessRuleException("Informe o feriado");
+        }
+        List<String> errors = new ArrayList<>();
+        LocalDate date = item.getDate();
+        if (date == null) {
+            errors.add("sem data");
+        } else if (date.getYear() < MIN_YEAR || date.getYear() > MAX_YEAR) {
+            errors.add("ano inválido: " + date.getYear());
+        }
+        String title = item.getTitle() == null ? "" : item.getTitle().trim();
+        if (title.isEmpty()) {
+            errors.add("sem nome");
+        } else if (title.length() > MAX_TITLE) {
+            errors.add("nome com mais de " + MAX_TITLE + " caracteres");
+        }
+        if (item.getType() == null) {
+            errors.add("sem tipo");
+        }
+        LocalTime until = item.getUntil();
+        if (until != null && (until.isBefore(EARLIEST_UNTIL) || until.isAfter(LATEST_UNTIL))) {
+            errors.add("expediente até " + until + " fora do horário da agenda (07:00 a 18:00)");
+        }
+        if (!errors.isEmpty()) {
+            throw new BusinessRuleException("Feriado não gravado: " + String.join("; ", errors));
+        }
+    }
+
+    private User findUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Usuário autenticado não encontrado: " + email));
+    }
+
+    /**
+     * Registro na Atividade de uma mudança num dia só, no mesmo formato
+     * Map.toString() da importação. O título vai por último: pode ter
+     * vírgulas, e o front lê o resto da linha como título.
+     */
+    private void registerDayLog(String operation, Holiday holiday, LocalDate movedFrom, User user) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("operacao", operation);
+        fields.put("data", holiday.getDate().format(BR));
+        if (movedFrom != null) {
+            fields.put("de", movedFrom.format(BR));
+        }
+        fields.put("titulo", holiday.getTitle());
+        saveLog(fields, user);
+    }
+
     private void validate(int year, List<HolidayDto> items) {
         if (year < MIN_YEAR || year > MAX_YEAR) {
             throw new BusinessRuleException("Ano inválido: " + year);
@@ -200,7 +303,10 @@ public class HolidayService {
         fields.put("novos", String.valueOf(result.added()));
         fields.put("alterados", String.valueOf(result.changed()));
         fields.put("removidos", String.valueOf(result.removed()));
+        saveLog(fields, user);
+    }
 
+    private void saveLog(Map<String, String> fields, User user) {
         LogUpdate log = new LogUpdate();
         log.setAction(LOG_ACTION);
         log.setChangedFields(fields.toString());

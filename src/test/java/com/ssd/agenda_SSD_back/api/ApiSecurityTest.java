@@ -334,6 +334,47 @@ class ApiSecurityTest {
             mvc.perform(get("/api/holidays/years")).andExpect(jsonPath("$[0].count").value(2));
         }
 
+        @Test
+        @DisplayName("um dia por vez: sem token 401, usuário comum 403 em incluir, alterar e excluir")
+        void singleDayNeedsAdmin() throws Exception {
+            String day = "{\"date\":\"2027-03-20\",\"title\":\"Ponto facultativo\",\"type\":\"FACULTATIVO\"}";
+            mvc.perform(post("/api/holidays/day").contentType(MediaType.APPLICATION_JSON).content(day)).andExpect(status().isUnauthorized());
+            mvc.perform(withToken(post("/api/holidays/day").contentType(MediaType.APPLICATION_JSON).content(day), ana)).andExpect(status().isForbidden());
+            mvc.perform(withToken(put("/api/holidays/day/2027-03-20").contentType(MediaType.APPLICATION_JSON).content(day), ana)).andExpect(status().isForbidden());
+            mvc.perform(withToken(delete("/api/holidays/day/2027-03-20"), ana)).andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("ADMIN inclui um dia sem apagar o resto do ano, muda o Dia do Servidor de data e exclui")
+        void adminEditsSingleDays() throws Exception {
+            mvc.perform(withToken(importYear(2027, YEAR_2027), admin)).andExpect(status().isOk());
+
+            mvc.perform(withToken(post("/api/holidays/day").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"date\":\"2027-03-20\",\"title\":\"Ponto facultativo\",\"type\":\"FACULTATIVO\"}"), admin))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.date").value("2027-03-20"));
+            mvc.perform(get("/api/holidays/years")).andExpect(jsonPath("$[0].count").value(3));
+
+            mvc.perform(withToken(post("/api/holidays/day").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"date\":\"2027-03-20\",\"title\":\"De novo\",\"type\":\"FERIADO\"}"), admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Já existe feriado em 20/03/2027: Ponto facultativo"));
+
+            mvc.perform(withToken(put("/api/holidays/day/2027-10-13").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"date\":\"2027-10-28\",\"title\":\"Dia do Servidor Público\",\"type\":\"FACULTATIVO\"}"), admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.date").value("2027-10-28"));
+
+            mvc.perform(withToken(delete("/api/holidays/day/2027-03-20"), admin)).andExpect(status().isNoContent());
+            mvc.perform(withToken(delete("/api/holidays/day/2027-03-20"), admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Não há feriado em 20/03/2027"));
+
+            mvc.perform(get("/api/holidays").param("from", "2027-01-01").param("to", "2027-12-31"))
+                    .andExpect(jsonPath("$.length()").value(2))
+                    .andExpect(jsonPath("$[1].date").value("2027-10-28"));
+        }
+
         private MockHttpServletRequestBuilder importYear(int year, String json) {
             return put("/api/holidays/" + year).contentType(MediaType.APPLICATION_JSON).content(json);
         }
