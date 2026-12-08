@@ -17,6 +17,7 @@ Detalhes de arquitetura, fluxos e decisões de implementação: [`docs/DOCUMENTA
 - **Health check** (`/api/health`) com status da aplicação, uptime, memória e status do banco — público.
 - **Configuração da tela de recepção** (`/api/display-settings`) — modo (letreiro contínuo ou carrossel paginado) e velocidade do carrossel de "próximos dias" exibido em `/display` no front-end, mais a configuração do banner. Leitura pública (a própria TV busca sem estar logada), troca restrita a `ADMIN`.
 - **Banner da recepção** (`/api/display-settings/banner`) — uma imagem PNG ou JPG de até 1 MB, guardada **no próprio banco H2** (tabela `display_banner`, linha única), então entra no backup sem ajuste nenhum. O formato é conferido pelos primeiros bytes do arquivo (não pela extensão) e as dimensões pelo cabeçalho, com limite de 8000 px por lado. A TV baixa a imagem uma vez só, com cache permanente amarrado à versão (`?v=`). Configurável: exibir/pausar, tamanho (`FULL`, `QUARTER`, `NINTH`, `SIXTEENTH`), canto, efeito (`FADE`, `SLIDE_UP`), duração (5–60 s) e intervalo (1–30 min). Enviar a primeira imagem já liga o banner; remover a imagem desliga.
+- **Feriados** (`/api/holidays`, desde 1.7.0) — feriados e pontos facultativos (inclusive meio expediente) que a agenda, a tela de recepção e o relatório mostram. O admin importa a lista do ano (troca o ano inteiro, numa transação) ou inclui, altera e exclui um dia só. Leitura pública; mudanças restritas a `ADMIN` e registradas no log. Não bloqueia reunião em feriado.
 - **Backup automático do banco** — semanal (configurável via `backup.cron`), usando o comando nativo `BACKUP TO` do H2 (operação online, não bloqueia a aplicação nem exige parar nada). Mantém os últimos `backup.keep` backups agendados, apagando os mais antigos. Também dá pra pedir um **backup avulso** a qualquer momento via `POST /api/backup` (ADMIN), com uma pasta de destino opcional — não entra na limpeza automática.
 - **Documentação interativa** via Swagger UI.
 
@@ -112,6 +113,12 @@ Sem essas duas variáveis, a subida falha de propósito (erro de placeholder nã
 | `POST` | `/api/display-settings/banner` | Envia a imagem do banner (multipart, campo `file`; PNG/JPG até 1 MB) | ADMIN |
 | `GET` | `/api/display-settings/banner?v=` | Baixa a imagem do banner (404 se não houver). Com `v` = versão atual, cache permanente | Público |
 | `DELETE` | `/api/display-settings/banner` | Remove a imagem e desliga o banner | ADMIN |
+| `GET` | `/api/holidays?from=&to=` | Feriados do período (aaaa-mm-dd, até 400 dias), em ordem de data | Público |
+| `GET` | `/api/holidays/years` | Anos gravados e quantos feriados cada um tem | Público |
+| `PUT` | `/api/holidays/{ano}` | Troca todos os feriados do ano pela lista enviada (importação); lista vazia apaga o ano | ADMIN |
+| `POST` | `/api/holidays/day` | Inclui um feriado | ADMIN |
+| `PUT` | `/api/holidays/day/{data}` | Altera o feriado da data (pode mudar de dia) | ADMIN |
+| `DELETE` | `/api/holidays/day/{data}` | Exclui o feriado da data | ADMIN |
 | `POST` | `/api/backup` | Cria um backup avulso do banco agora, opcionalmente numa pasta customizada (`{"directory": "..."}`) | ADMIN |
 | `POST` | `/api/backup/download` | Gera um backup e devolve o `.zip` pra download no navegador | ADMIN |
 

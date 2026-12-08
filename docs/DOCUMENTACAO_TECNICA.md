@@ -2,7 +2,7 @@
 
 Complementa o [README](../README.md) (que cobre como rodar, endpoints e regras de negócio) com **como as coisas funcionam por dentro e por quê**. Front-end correspondente: [`agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md`](../../agenda_ssd_front/docs/DOCUMENTACAO_TECNICA.md).
 
-Atualizado em 07/12/2026 (versão 1.6.1 e testes automatizados).
+Atualizado em 08/12/2026 (versão 1.7.0: feriados — seção 9).
 
 ---
 
@@ -37,8 +37,9 @@ TV / monitor (/display)      ──┘          │
 |---|---|---|
 | `users` | `User` | `role` (`USER`/`ADMIN`), `enabled`, `mustChangePassword`, senha em bcrypt |
 | `meetings` | `Meeting` | local (`MeetingRoom`: sala física ou `ONLINE`), data, início/fim, dono (`hostUser`) |
-| `log` | `LogUpdate` | auditoria de criação/edição/exclusão de reunião. `updated_by` é **quem fez a ação** (o usuário do token): desde a 1.6.0 também na edição e na exclusão, que até a 1.5.0 gravavam o dono da reunião — um ADMIN alterando a reunião de outra pessoa ficava registrado como se fosse ela. `MeetingService.verificarPermissao` devolve esse usuário para o `registerLog`. |
+| `log` | `LogUpdate` | auditoria de criação/edição/exclusão de reunião. `updated_by` é **quem fez a ação** (o usuário do token): desde a 1.6.0 também na edição e na exclusão, que até a 1.5.0 gravavam o dono da reunião — um ADMIN alterando a reunião de outra pessoa ficava registrado como se fosse ela. `MeetingService.verificarPermissao` devolve esse usuário para o `registerLog`. Desde a 1.7.0 também registra os feriados (`action = HOLIDAYS`, seção 9). |
 | `display_settings` | `DisplaySettings` | **linha única** (`id = 1`): carrossel e configuração do banner |
+| `holiday` | `Holiday` | feriados e pontos facultativos, **um por data** (desde 1.7.0, seção 9) |
 | `display_banner` | `DisplayBanner` | **linha única** (`id = 1`): a imagem do banner |
 
 ### `display_settings`
@@ -108,7 +109,7 @@ Com esse mapeamento, o próprio `ddl-auto=update` converte uma coluna que já er
 
 ### Rotas públicas (`SecurityConfig`)
 
-`OPTIONS /**`, `POST /api/user/login`, `GET /api/meeting/**`, `GET /api/display-settings`, `GET /api/display-settings/banner`, `/api/health/**`, Swagger, `/error`, `/h2-console/**`. Todo o resto exige token; restrições por role ficam em `@PreAuthorize` nos controllers.
+`OPTIONS /**`, `POST /api/user/login`, `GET /api/meeting/**`, `GET /api/display-settings`, `GET /api/display-settings/banner`, `GET /api/holidays/**` (desde 1.7.0), `/api/health/**`, Swagger, `/error`, `/h2-console/**`. Todo o resto exige token; restrições por role ficam em `@PreAuthorize` nos controllers.
 
 ### Renovação de token (sessão por inatividade)
 
@@ -202,11 +203,11 @@ A imagem do banner está no banco, então já vai em qualquer backup.
 
 ## 6. Testes automatizados (desde 04/12/2026)
 
-67 testes, `./mvnw test`. A lista de todos os testes, um a um, está em [`TESTES.md`](TESTES.md). Ela é gerada por `scripts/TestDocs.java`, um programa Java de arquivo único que lê os `@DisplayName` do código-fonte e conta cada caso dos parametrizados, e o CI confere se está em dia. Aqui, as decisões:
+99 testes, `./mvnw test`. A lista de todos os testes, um a um, está em [`TESTES.md`](TESTES.md). Ela é gerada por `scripts/TestDocs.java`, um programa Java de arquivo único que lê os `@DisplayName` do código-fonte e conta cada caso dos parametrizados, e o CI confere se está em dia. Aqui, as decisões:
 
 - **Três camadas:**
-  - regras de negócio com Mockito, sem banco nem Spring (`MeetingServiceTest`, `UserServiceTest`, `UtilsTest`);
-  - a consulta de sobreposição contra o H2 de verdade com `@DataJpaTest` (`MeetingRepositoryTest`): horários encostados não conflitam, qualquer pedaço em comum conflita, a edição ignora a própria reunião;
+  - regras de negócio com Mockito, sem banco nem Spring (`MeetingServiceTest`, `UserServiceTest`, `HolidayServiceTest`, `UtilsTest`);
+  - consultas contra o H2 de verdade com `@DataJpaTest`: a sobreposição de horário (`MeetingRepositoryTest`: horários encostados não conflitam, qualquer pedaço em comum conflita, a edição ignora a própria reunião) e as de feriados (`HolidayRepositoryTest`: apagar um ano não toca no 31/12 e no 01/01 vizinhos, data única);
   - API e segurança de ponta a ponta com `@SpringBootTest` + MockMvc + `@Transactional` (`ApiSecurityTest`): rotas públicas e protegidas, 403 de USER nas rotas de ADMIN, token malformado/vencido/de outro segredo, usuário desativado, renovação, formato de erro, log de quem excluiu (M1) e o login sempre 401.
 - **Tokens nos testes** são gerados pelo próprio `JwtService` com o segredo do perfil `test`; os vencidos e os de outro segredo, com a biblioteca `jjwt` direto.
 - **Banco isolado:** perfil `test` (seção 1). Antes de 04/12/2026 o `contextLoads()` abria o `./data/agendadb.mv.db` no perfil `dev`, podia alterá-lo e falhava com o backend rodando ("The file is locked").
@@ -252,3 +253,44 @@ Sobe uma segunda instância na porta 8081 com um banco descartável (`--jwt.expi
 | `spring.servlet.multipart.*` | 1MB / 2MB | upload do banner |
 | `server.tomcat.max-swallow-size` | `10MB` | 400 limpo em vez de conexão derrubada |
 | `jwt.secret`, `cors.allowed-origins` | por perfil | `prod` exige as variáveis de ambiente |
+
+---
+
+## 9. Feriados (desde 1.7.0)
+
+Feriados e pontos facultativos que a agenda, a tela de recepção e o relatório mostram. Não há regra de bloqueio: o back aceita reunião em feriado; quem avisa e pede confirmação é o formulário do front.
+
+### Tabela `holiday`
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | bigint | identidade |
+| `holiday_date` | date, **único** | uma data tem no máximo um feriado (`date` é palavra do SQL, por isso o nome) |
+| `title` | varchar(120) | como veio da planilha, ex.: "Quarta-feira de Cinzas (ponto facultativo até às 13h)" |
+| `type` | varchar(20) | `NACIONAL`, `ESTADUAL`, `MUNICIPAL`, `FACULTATIVO` ou `FERIADO` (genérico, quando a planilha não diz). VARCHAR e não ENUM nativo, pelo motivo da seção 2 |
+| `until_time` | time, nulo | meio expediente: expediente só até esse horário (ex.: 13:00); nulo = dia inteiro sem expediente |
+
+Criada pelo `ddl-auto=update` na primeira subida da 1.7.0; não há script. Voltar para a 1.6.1 não exige mexer no banco: a versão antiga ignora a tabela.
+
+### Rotas (`HolidayController`)
+
+| Rota | Quem | Faz |
+|---|---|---|
+| `GET /api/holidays?from=&to=` | público | feriados do período (aaaa-mm-dd, inclusive), em ordem; até 400 dias |
+| `GET /api/holidays/years` | público | anos gravados e quantos feriados cada um tem |
+| `PUT /api/holidays/{ano}` | ADMIN | **troca o ano inteiro** pela lista do corpo (importação da planilha) e devolve `{year, total, added, changed, removed}`. Lista vazia apaga o ano |
+| `POST /api/holidays/day` | ADMIN | inclui um dia (201); recusa data já ocupada |
+| `PUT /api/holidays/day/{data}` | ADMIN | altera o feriado da data; a data do corpo pode ser outra (muda de dia), se estiver livre |
+| `DELETE /api/holidays/day/{data}` | ADMIN | exclui o feriado da data (204) |
+
+Os GETs são públicos porque a tela de recepção busca sem login. Nenhuma rota mexe em reuniões.
+
+### Regras (`HolidayService`)
+
+- **Troca do ano numa transação só:** valida tudo antes (ano 2000–2100, até 100 linhas, cada data dentro do ano do caminho e sem repetir, título de 1 a 120 caracteres, tipo presente, `until` entre 07:00 e 18:00). Qualquer problema → 400 `BusinessRuleException` com até 5 problemas listados, e nada é gravado.
+- Depois: `deleteByDateBetween` (exclusão direta no banco), **`flush()`** e `saveAll`. Sem o `flush`, os inserts poderiam chegar antes da exclusão e colidir com o único da data.
+- O resumo compara por data: só no arquivo = novo; sumiu = removido; mesma data com título, tipo ou horário diferente = alterado. Feriado que mudou de dia conta como 1 novo + 1 removido — juntar os dois como "movido" é só apresentação, no front.
+- **Um dia por vez** (`addDay`, `updateDay`, `deleteDay`): mesmas regras de campo; data ocupada → 400 "Já existe feriado em dd/mm/aaaa: …"; data sem feriado → 400 "Não há feriado em dd/mm/aaaa".
+- **Atividade:** cada operação grava um `LogUpdate` com `action = HOLIDAYS`, `meetingRoom = "Feriados"` (a coluna é NOT NULL) e `meetingId` nulo. O `changedFields` segue o `Map.toString()` das reuniões:
+  - importação: `{ano=2027, total=22, novos=1, alterados=0, removidos=1}`;
+  - um dia: `{operacao=alterou, data=28/10/2027, de=13/10/2027, titulo=Dia do Servidor Público}` — o título vai por último porque pode ter vírgulas; o front lê o resto da linha como título.
